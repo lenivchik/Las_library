@@ -445,7 +445,7 @@ def parse_header_section(
         try:
             values = read_line(line)
         except:
-            message = 'line {} (section {}): "{}"'.format(j, title, line)
+            message = 'строка - {} (секция {}): "{}"'.format(j, title, line)
             header_errors.append(message)  # <-- COLLECT ERROR
             if ignore_header_errors:
                 logger.warning(message)

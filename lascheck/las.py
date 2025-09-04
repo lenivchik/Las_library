@@ -30,6 +30,42 @@ from . import spec
 logger = logging.getLogger(__name__)
 
 
+
+ERROR_MESSAGES = {
+    "No ~ sections found. Is this a LAS file?": "Не найдены секции (~). Это действительно LAS-файл?",
+    "Duplicate v section": "Дублирующаяся секция ~V",
+    "Duplicate w section": "Дублирующаяся секция ~W",
+    "Duplicate c section": "Дублирующаяся секция ~C",
+    "Duplicate p section": "Дублирующаяся секция ~P",
+    "Duplicate o section": "Дублирующаяся секция ~O",
+    "Missing mandatory sections": "Отсутствуют обязательные секции",
+    "Missing mandatory lines in ~v Section": "Отсутствуют обязательные строки в секции ~V",
+    "Missing mandatory lines in ~w Section": "Отсутствуют обязательные строки в секции ~W",
+    "Invalid index mnemonic. The only valid mnemonics for the index channel are DEPT, DEPTH, TIME, or INDEX.":
+        "Некорректный индексный мнемоник. Допустимые: DEPT, DEPTH, TIME или INDEX.",
+    "~v section not first": "Секция ~V должна идти первой",
+    "Sections after ~a section": "После секции ~A обнаружены другие секции",
+    "If the index is depth, the units must be M (metres), F (feet) or FT (feet)":
+        "Если индекс — глубина, единицы измерения должны быть M (метры), F или FT (футы)",
+    "NULL item not found in the ~W section": "Элемент NULL не найден в секции ~W",
+    "VERS item not found in the ~V section.": "Элемент VERS не найден в секции ~V",
+    "WRAP item not found in the ~V section": "Элемент WRAP не найден в секции ~V",
+    "Header error in": "Ошибка заголовка в",
+    "Section having blank line":"Пустые строки в секции"
+
+}
+
+def tr(msg):
+    for eng, rus in ERROR_MESSAGES.items():
+        if msg.startswith(eng):
+            return msg.replace(eng, rus)
+    return ERROR_MESSAGES.get(msg, msg)
+
+
+
+
+
+
 class LASFile(object):
 
     """LAS file object.
@@ -129,7 +165,7 @@ class LASFile(object):
                 file_obj.close()
 
         if len(self.raw_sections) == 0:
-            raise KeyError("No ~ sections found. Is this a LAS file?")
+            raise KeyError(tr("No ~ sections found. Is this a LAS file?"))
 
         def add_section(pattern, name, **sect_kws):
             raw_section = self.match_raw_section(pattern)
@@ -140,9 +176,11 @@ class LASFile(object):
                 )
                 drop.append(raw_section["title"])
             else:
-                logger.warning(
-                    "Header section %s regexp=%s was not found." % (name, pattern)
-                )
+                # logger.warning(
+                #     "Header section %s regexp=%s was not found." % (name, pattern)
+                # )
+                logger.warning(tr(f"Header section {name} regexp={pattern} was not found."))
+
 
             for key in drop:
                 self.raw_sections.pop(key)
@@ -154,9 +192,11 @@ class LASFile(object):
                 self.sections[name] = "\n".join(raw_section["lines"])
                 drop.append(raw_section["title"])
             else:
-                logger.warning(
-                    "Header section %s regexp=%s was not found." % (name, pattern)
-                )
+                # logger.warning(
+                #     "Header section %s regexp=%s was not found." % (name, pattern)
+                # )
+                logger.warning(tr(f"Header section {name} regexp={pattern} was not found."))
+
 
             for key in drop:
                 self.raw_sections.pop(key)
@@ -171,20 +211,20 @@ class LASFile(object):
 
         if self.match_raw_section("~V"):
             self.duplicate_v_section = True
-            self.non_conformities.append("Duplicate v section")
+            self.non_conformities.append(tr("Duplicate v section"))
 
         # Establish version and wrap values if possible.
 
         try:
             version = self.version["VERS"].value
         except KeyError:
-            logger.warning("VERS item not found in the ~V section.")
+            logger.warning(tr("VERS item not found in the ~V section."))
             version = None
 
         try:
             wrap = self.version["WRAP"].value
         except KeyError:
-            logger.warning("WRAP item not found in the ~V section")
+            logger.warning(tr("WRAP item not found in the ~V section"))
             wrap = None
 
         # Validate version.
@@ -217,14 +257,14 @@ class LASFile(object):
 
         if self.match_raw_section("~W"):
             self.duplicate_w_section = True
-            self.non_conformities.append("Duplicate w section")
+            self.non_conformities.append(tr("Duplicate w section"))
 
         # Establish NULL value if possible.
 
         try:
             null = self.well["NULL"].value
         except KeyError:
-            logger.warning("NULL item not found in the ~W section")
+            logger.warning(tr("NULL item not found in the ~W section"))
             null = None
 
         add_section(
@@ -237,7 +277,7 @@ class LASFile(object):
 
         if self.match_raw_section("~C"):
             self.duplicate_c_section = True
-            self.non_conformities.append("Duplicate c section")
+            self.non_conformities.append(tr("Duplicate c section"))
 
         add_section(
             "~P",
@@ -249,7 +289,7 @@ class LASFile(object):
 
         if self.match_raw_section("~P"):
             self.duplicate_p_section = True
-            self.non_conformities.append("Duplicate p section")
+            self.non_conformities.append(tr("Duplicate p section"))
 
 
         add_special_section("~A", "Ascii")
@@ -257,14 +297,14 @@ class LASFile(object):
         add_special_section("~O", "Other")
         if self.match_raw_section("~O"):
             self.duplicate_o_section = True
-            self.non_conformities.append("Duplicate o section")
+            self.non_conformities.append(tr("Duplicate o section"))
 
         # Deal with nonstandard sections that some operators and/or
         # service companies (eg IHS) insist on adding.
         drop = []
         for s in self.raw_sections.values():
             if s["section_type"] == "header":
-                logger.warning("Found nonstandard LAS section: " + s["title"])
+                logger.warning(tr("Found nonstandard LAS section: ") + s["title"])
                 self.sections[s["title"][1:]] = "\n".join(s["lines"])
                 drop.append(s["title"])
         for key in drop:
@@ -698,30 +738,30 @@ class LASFile(object):
 
     def get_non_conformities(self):
         if (spec.MandatorySections.check(self)) is False:
-            self.non_conformities.append("Missing mandatory sections: {}".format(spec.MandatorySections.get_missing_mandatory_sections(self)))
+            self.non_conformities.append(tr("Missing mandatory sections: {}".format(spec.MandatorySections.get_missing_mandatory_sections(self))))
         if ("Version" in self.sections) and (spec.MandatoryLinesInVersionSection.check(self)) is False:
-            self.non_conformities.append("Missing mandatory lines in ~v Section")
+            self.non_conformities.append(tr("Missing mandatory lines in ~v Section"))
         if (spec.MandatoryLinesInWellSection.check(self)) is False:
-            self.non_conformities.append("Missing mandatory lines in ~w Section")
+            self.non_conformities.append(tr("Missing mandatory lines in ~w Section"))
         # elif ('Well' in self.sections) and (spec.ValidDepthDividedByStep.check(self)) is False:
         #     for non_conforming_depth in self.non_conforming_depth:
         #         self.non_conformities.append("{Mnemonic} divided by step is not a whole number".format(Mnemonic=non_conforming_depth))
 
         if ('Curves' in self.sections) and (spec.ValidIndexMnemonic.check(self)) is False:
-            self.non_conformities.append("Invalid index mnemonic. "
-                                         "The only valid mnemonics for the index channel are DEPT, DEPTH, TIME, or INDEX.")
+            self.non_conformities.append(tr("Invalid index mnemonic. "
+                                         "The only valid mnemonics for the index channel are DEPT, DEPTH, TIME, or INDEX."))
         if (spec.VSectionFirst.check(self)) is False:
-            self.non_conformities.append("~v section not first")
+            self.non_conformities.append(tr("~v section not first"))
 
         if (spec.BlankLineInSection.check(self)) is False:
             for section in self.sections_with_blank_line:
-                self.non_conformities.append(
-                    "Section {} having blank line".format(section))
+                self.non_conformities.append(tr(
+                    f"Section having blank line: {section}"))
         if self.sections_after_a_section:
-            self.non_conformities.append("Sections after ~a section")
+            self.non_conformities.append(tr("Sections after ~a section"))
         if (spec.ValidUnitForDepth.check(self)) is False:
-            self.non_conformities.append(
-                    "If the index is depth, the units must be M (metres), F (feet) or FT (feet)")
+            self.non_conformities.append(tr(
+                    "If the index is depth, the units must be M (metres), F (feet) or FT (feet)"))
         header_errors = self.get_all_header_errors()
         self.non_conformities.extend(header_errors)    
         return self.non_conformities
@@ -732,7 +772,7 @@ class LASFile(object):
         for section_name, section in self.sections.items():
             if hasattr(section, 'header_errors'):
                 for error in section.header_errors:
-                    all_header_errors.append(f"Header error in {section_name}: {error}")
+                    all_header_errors.append(tr(f"Header error in \"{section_name}\": {error}"))
         return all_header_errors
 
 
